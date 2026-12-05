@@ -20,7 +20,8 @@ import requests
 from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parent
-CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+CONFIG_PATH = sys.argv[1] if len(sys.argv) > 1 else "config.json"
+CONFIG = json.loads((ROOT / CONFIG_PATH).read_text(encoding="utf-8"))
 HEADERS = {
     "User-Agent": "NewsRadio923-RSS/1.0 (+https://www.newsradio923.com)",
     "Accept": "text/html,application/xhtml+xml,application/rss+xml,application/xml",
@@ -116,7 +117,7 @@ def build() -> Path:
     sub(channel, "description", CONFIG["feed_description"])
     sub(channel, "language", "en-us")
     sub(channel, "lastBuildDate", format_datetime(datetime.now(timezone.utc)))
-    sub(channel, "ttl", "15")
+    sub(channel, "ttl", str(CONFIG.get("ttl", 15)))
 
     github_repo = os.getenv("GITHUB_REPOSITORY", "")
     if "/" in github_repo:
