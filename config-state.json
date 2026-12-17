@@ -5,6 +5,7 @@
   "feed_description": "Florida state-level news stories from NewsRadio 92.3 Pensacola",
   "output_file": "feed-state.xml",
   "category": "State News",
+  "category_page": "https://www.newsradio923.com/news/categories/state-news",
   "max_items": 20,
   "ttl": 5
 }
