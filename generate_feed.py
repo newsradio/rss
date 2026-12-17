@@ -43,6 +43,26 @@ def entry_image(entry) -> tuple[str, str] | None:
     return None
 
 
+def category_page_urls(page_url: str) -> set[str]:
+    """Wix's own blog-feed.xml only puts a <category> tag on SOME posts
+    (observed: posts in the site's original/default blog category get one,
+    posts added to a newer category like "State News" don't) — so the
+    tag-based filter below silently matches zero items for those categories
+    forever, not just when the category is briefly empty. The category's own
+    listing page on the live site is server-rendered with real <a href>
+    links to every post in it, so that's used as the membership source
+    instead whenever a feed config sets "category_page"."""
+    response = requests.get(page_url, headers=HEADERS, timeout=35)
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
+    urls = set()
+    for a in soup.find_all("a", href=True):
+        href = urljoin(page_url, a["href"])
+        if "/post/" in href:
+            urls.add(href.split("?")[0].rstrip("/"))
+    return urls
+
+
 def clean_article_html(url: str) -> str:
     response = requests.get(url, headers=HEADERS, timeout=35)
     response.raise_for_status()
@@ -131,19 +151,27 @@ def build() -> Path:
             type="application/rss+xml",
         )
 
+    allowed_urls = category_page_urls(CONFIG["category_page"]) if CONFIG.get("category_page") else None
+
     included = 0
     failures: list[str] = []
     for entry in parsed.entries:
-        categories = {tag.get("term", "").lower() for tag in entry.get("tags", [])}
-        wanted = CONFIG.get("category", "").strip().lower()
-        if wanted and wanted not in categories:
-            continue
-        if included >= int(CONFIG.get("max_items", 20)):
-            break
-
         url = entry.get("link", "").strip()
         if not url:
             continue
+
+        if allowed_urls is not None:
+            if url.split("?")[0].rstrip("/") not in allowed_urls:
+                continue
+        else:
+            categories = {tag.get("term", "").lower() for tag in entry.get("tags", [])}
+            wanted = CONFIG.get("category", "").strip().lower()
+            if wanted and wanted not in categories:
+                continue
+
+        if included >= int(CONFIG.get("max_items", 20)):
+            break
+
         try:
             full_html = clean_article_html(url)
         except Exception as exc:  # Keep the feed alive if one Wix page changes.
